@@ -57,7 +57,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030609;col
     <div class="subtitle">환풍기는 돌고, SCV는 끝없이 용접하고, 탱크는 머쓱하게 후진한다</div>
   </div>
 </div>
-<div id="badge">NIGHT DIORAMA V3 · NO AUDIO</div>
+<div id="badge">NIGHT DIORAMA V2.2 · NO AUDIO</div>
 <div id="progress"></div>
 
 <script>
@@ -149,7 +149,7 @@ function prepSprite(img, key) {
       const i=(y*w+x)*4, a=original[i+3]; if(!a)continue;
       let r=original[i],g=original[i+1],b=original[i+2];
       const emissive=(g>130&&g>r*1.35&&g>b*1.25)||(r>155&&r>g*1.55&&r>b*1.55)||(r>165&&g>135&&b<95);
-      if(!emissive){const k=unit?.78:.72;r*=k*.94;g*=k*.97;b*=k*1.05;}
+      if(!emissive){const k=key==='marine'?.98:unit?.78:.72;r*=k*.94;g*=k*.97;b*=k*1.05;}
       if(key==='marine'){
         // Keep small Marine sprite crisp; only suppress bright 1px white fringe
         let edge1=false;
@@ -158,11 +158,11 @@ function prepSprite(img, key) {
         }
         if(edge1){
           const neutral=Math.max(original[i],original[i+1],original[i+2])-Math.min(original[i],original[i+1],original[i+2])<40;
-          const bright=(original[i]+original[i+1]+original[i+2])/3>165;
+          const bright=(original[i]+original[i+1]+original[i+2])/3>175;
           if(neutral&&bright){r*=.55;g*=.55;b*=.55;d[i+3]=Math.round(a*.65);}
         }
-        // Subtle contrast lift so Marine armor & Gauss rifle stay sharp at small scale
-        r=clamp((r-128)*1.12+132,0,255);g=clamp((g-128)*1.12+132,0,255);b=clamp((b-128)*1.12+132,0,255);
+        // Lift dark CMC armor mids & rifle highlights so Marine reads sharply against dark dirt
+        r=clamp(r*1.18+12,0,255);g=clamp(g*1.20+14,0,255);b=clamp(b*1.24+18,0,255);
       } else if(key!=='depot_fan'){
         let edge=0;
         // Distance to transparency (1 or 2 source pixels), based on immutable alpha.
@@ -531,61 +531,53 @@ function drawMarine(c,x,y,scale,t,phaseOffset,react){
 function drawFactoryShopBridge(c) {
   c.save();
   // Ground shadow directly beneath the connecting corridor
-  drawGroundedShadow(c, 1326, 336, 46, 22, 0.72);
+  drawGroundedShadow(c, 1344, 344, 54, 24, 0.78);
 
-  // Corridor polygon linking Factory right port (1285, 294) to Machine Shop left port (1358, 326)
+  // Main dark armored corridor spanning Factory right port (1294,296) to Machine Shop left port (1390,342)
   c.beginPath();
-  c.moveTo(1284, 286);
-  c.lineTo(1358, 318);
-  c.lineTo(1348, 344);
-  c.lineTo(1272, 310);
+  c.moveTo(1294, 290);
+  c.lineTo(1388, 334);
+  c.lineTo(1376, 366);
+  c.lineTo(1282, 322);
   c.closePath();
 
-  // Dark industrial steel casing
-  const bodyGrad = c.createLinearGradient(1284, 286, 1348, 344);
-  bodyGrad.addColorStop(0, '#4d5860');
-  bodyGrad.addColorStop(0.5, '#343e45');
-  bodyGrad.addColorStop(1, '#1e252a');
+  const bodyGrad = c.createLinearGradient(1294, 290, 1376, 366);
+  bodyGrad.addColorStop(0, '#5a6670');
+  bodyGrad.addColorStop(0.5, '#39434b');
+  bodyGrad.addColorStop(1, '#1d2429');
   c.fillStyle = bodyGrad;
   c.fill();
-  c.strokeStyle = '#151b20';
-  c.lineWidth = 2;
+  c.strokeStyle = '#12171b';
+  c.lineWidth = 2.2;
   c.stroke();
 
-  // Top metallic roof ridge & hazard yellow-black warning band (iconic Terran addon link)
+  // Prominent yellow-black hazard warning stripes along top roof of bridge (iconic SC1 addon link)
   c.save();
   c.beginPath();
-  c.moveTo(1288, 289);
-  c.lineTo(1352, 317);
-  c.lineTo(1346, 328);
-  c.lineTo(1282, 300);
+  c.moveTo(1298, 295);
+  c.lineTo(1382, 335);
+  c.lineTo(1375, 349);
+  c.lineTo(1291, 309);
   c.closePath();
   c.clip();
-  c.fillStyle = '#c89b2c';
-  c.fillRect(1280, 285, 80, 50);
-  c.strokeStyle = '#1b1d1e';
-  c.lineWidth = 5;
-  for (let i = -2; i < 12; i++) {
+  c.fillStyle = '#dfa82e';
+  c.fillRect(1286, 290, 108, 65);
+  c.strokeStyle = '#181a1c';
+  c.lineWidth = 6;
+  for (let i = -2; i < 14; i++) {
     c.beginPath();
-    c.moveTo(1278 + i * 11, 284);
-    c.lineTo(1268 + i * 11, 336);
+    c.moveTo(1286 + i * 12, 288);
+    c.lineTo(1274 + i * 12, 358);
     c.stroke();
   }
   c.restore();
 
-  // Lower armored side panel & small hydraulic pipe
-  c.strokeStyle = '#6c7c85';
+  // Steel edge trim & side conduit rail
+  c.strokeStyle = '#7b8c96';
   c.lineWidth = 2.2;
   c.beginPath();
-  c.moveTo(1278, 306);
-  c.lineTo(1346, 336);
-  c.stroke();
-
-  c.strokeStyle = '#262e33';
-  c.lineWidth = 3;
-  c.beginPath();
-  c.moveTo(1292, 294);
-  c.lineTo(1348, 319);
+  c.moveTo(1288, 315);
+  c.lineTo(1374, 356);
   c.stroke();
   c.restore();
 }
@@ -677,14 +669,14 @@ function renderScene(dt) {
   drawGroundedShadow(sctx, 845, 245, 118, 56, 0.72);
   drawSpriteCentered(sctx, assets.armory, 848, 185, 224, 210);
 
-  // 2. Factory + Connecting Bridge + Machine Shop (upper right flat ground)
+  // 2. Factory + Visible Connecting Bridge + Machine Shop (upper right flat ground)
   drawFoundationPad(sctx, 1215, 316, 200, 100);
-  drawFoundationPad(sctx, 1384, 370, 112, 62);
+  drawFoundationPad(sctx, 1422, 386, 114, 64);
   drawGroundedShadow(sctx, 1212, 328, 165, 76, 0.74);
-  drawGroundedShadow(sctx, 1386, 378, 94, 50, 0.70);
-  drawFactoryShopBridge(sctx);
-  drawSpriteCentered(sctx, assets.machine_shop, 1382, 336, 162, 162);
+  drawGroundedShadow(sctx, 1424, 394, 96, 50, 0.70);
   drawSpriteCentered(sctx, assets.factory, 1215, 272, 266, 246);
+  drawFactoryShopBridge(sctx);
+  drawSpriteCentered(sctx, assets.machine_shop, 1420, 356, 162, 162);
 
   // 3. Upper-Left Supply Depot (completely on level dirt beside cliff, NOT on cliff slope!)
   drawSupplyDepot(sctx, 690, 320, 0.43, simTime * 2.2);
@@ -692,7 +684,7 @@ function renderScene(dt) {
   // 4. Ground-hugging dust under both moving tracks
   drawTrackDust(sctx,simTime);
 
-  // 5. Siege Tank emerging SW (↙) along the dirt tread tracks (constant orthographic scale + door clip + ground-plane horizontal Yaw!)
+  // 5. Siege Tank emerging SW (↙) along the dirt tread tracks (constant orthographic scale + door clip + pure horizontal turret turn)
   if (tank.drive > 0.005) {
     const scaleT = TANK_SCALE;
     const tw = 197 * scaleT;
@@ -713,7 +705,7 @@ function renderScene(dt) {
 
     sctx.save();
     sctx.translate(tx, ty + th * 0.34);
-    sctx.rotate(tank.pitch * 0.45); // subtle heavy suspension inertia
+    sctx.rotate(tank.pitch * 0.35);
     sctx.translate(0, -th * 0.34);
     sctx.scale(-1, 1);
     if (assets.tank_hull) {
@@ -727,14 +719,13 @@ function renderScene(dt) {
     sctx.ellipse(-4 * scaleT, -18 * scaleT, 34 * scaleT, 19 * scaleT, 0, 0, Math.PI * 2);
     sctx.fill();
 
-    // True isometric ground-plane horizontal Yaw rotation (scaleY compress -> rotate -> restore)
-    // so the turret turns strictly left/right on the horizontal bearing without tilting the lid up/down!
-    const yaw = -tank.turretTurn * 0.24;
+    // Pure horizontal Y-invariant turret turn (zero vertical lid tilting!):
+    // transform(1, 0, skewX, 1, shiftX, 0) preserves every Y pixel strictly flat on the horizontal plane
+    // while sweeping the twin barrels cleanly left/right toward the Marines.
+    const turn = tank.turretTurn;
     sctx.save();
     sctx.translate(-6 * scaleT, -24 * scaleT);
-    sctx.scale(1, 0.54);
-    sctx.rotate(yaw);
-    sctx.scale(1, 1 / 0.54);
+    sctx.transform(1, 0, turn * 0.24, 1, turn * 4.5 * scaleT, 0);
     if (assets.tank_turret) {
       sctx.drawImage(assets.tank_turret, -tw / 2 + 6 * scaleT, -th / 2 + 24 * scaleT, tw, th);
     }
@@ -781,9 +772,15 @@ function renderScene(dt) {
   ]);
 
   // Factory & Machine Shop warm industrial work lights
-  drawGlowOn(lctx, 1210, 300, 310, 200, [
+  drawGlowOn(lctx, 1240, 310, 340, 210, [
     [0, 'rgba(220,145,75,0.72)'],
     [0.55, 'rgba(130,85,45,0.28)'],
+    [1, 'rgba(0,0,0,0)'],
+  ]);
+
+  // Subtle moonlight accent on the road where Marines stand so their armor stays crisp
+  drawGlowOn(lctx, 795, 475, 130, 85, [
+    [0, 'rgba(120,150,185,0.42)'],
     [1, 'rgba(0,0,0,0)'],
   ]);
 
@@ -856,14 +853,14 @@ function renderScene(dt) {
     [0, 'rgba(255,140,48,0.46)'],
     [1, 'rgba(0,0,0,0)'],
   ]);
-  drawGlowOn(sctx, 1382, 334, 44, 28, [
+  drawGlowOn(sctx, 1420, 354, 44, 28, [
     [0, 'rgba(255,150,55,0.38)'],
     [1, 'rgba(0,0,0,0)'],
   ]);
 
-  // Marine helmet lights
-  drawGlowOn(sctx, m1.x - 1, m1.y - 8, 10, 10, [[0, 'rgba(220,245,255,0.45)'], [1, 'rgba(0,0,0,0)']]);
-  drawGlowOn(sctx, m2.x - 1, m2.y - 8, 10, 10, [[0, 'rgba(220,245,255,0.45)'], [1, 'rgba(0,0,0,0)']]);
+  // Crisp tiny Marine helmet LED glints (no hazy blur over the Marine sprite)
+  drawGlowOn(sctx, m1.x - 1, m1.y - 8, 4.5, 4.5, [[0, 'rgba(235,250,255,0.55)'], [1, 'rgba(0,0,0,0)']]);
+  drawGlowOn(sctx, m2.x - 1, m2.y - 8, 4.5, 4.5, [[0, 'rgba(235,250,255,0.55)'], [1, 'rgba(0,0,0,0)']]);
 
   // SCV welding core flare
   if (scv.welding) {
