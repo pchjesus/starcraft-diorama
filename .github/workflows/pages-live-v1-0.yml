@@ -1,56 +1,50 @@
-name: StarCraft v1.0 Pages live verification
+name: StarCraft Pages live verification
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
   pull_request:
-    branches:
-      - main
+    branches: [main]
 permissions:
   contents: read
-  issues: write
 jobs:
   public-pages-smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Compare deployed 3D HTML byte for byte with main
+      - name: Compare deployed homepage, diorama and archived scenes with main
         shell: bash
         run: |
           set -euo pipefail
-          # On PRs, the candidate 3d.html is intentionally different from deployed main.
-          # Compare Pages to the current main instead; pushes verify deployed candidate bytes.
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git fetch --depth=1 origin main
-            expected="$(git show FETCH_HEAD:3d.html | sha256sum | awk '{print $1}')"
+            source=FETCH_HEAD
           else
-            expected="$(sha256sum 3d.html | awk '{print $1}')"
+            source=HEAD
           fi
-          echo "Expected SHA256 for published main: $expected"
-          url="https://pchjesus.github.io/starcraft-diorama/3d.html"
-          for i in $(seq 1 30); do
-            if curl --fail --silent --show-error --location --connect-timeout 5 --max-time 18 \
-                "$url?verify=${GITHUB_SHA}&attempt=$i" -o /tmp/starcraft-pages-3d.html; then
-              actual="$(sha256sum /tmp/starcraft-pages-3d.html | awk '{print $1}')"
-              if [ "$actual" = "$expected" ]; then
-                echo "PASS: public GitHub Pages 3d.html byte-identical to main ($expected)"
-                exit 0
+          base=https://pchjesus.github.io/starcraft-diorama
+          files=(index.html diorama.html 3d.html original.html canvas-v0.3.html)
+          for i in $(seq 1 25); do
+            all_ok=true
+            for file in "${files[@]}"; do
+              expected=$(git show "$source:$file" | sha256sum | awk '{print $1}')
+              url="$base/$file"
+              if [ "$file" = index.html ]; then url="$base/"; fi
+              if curl --fail --silent --show-error --location --connect-timeout 5 --max-time 15 "$url?verify=${GITHUB_SHA}&attempt=$i" -o "/tmp/pages-$file"; then
+                actual=$(sha256sum "/tmp/pages-$file" | awk '{print $1}')
+                if [ "$expected" = "$actual" ]; then
+                  echo "PASS $file SHA256 $expected"
+                else
+                  echo "Waiting for matching $file (attempt $i)"
+                  all_ok=false
+                fi
+              else
+                all_ok=false
               fi
-              echo "Attempt $i: live SHA256 $actual differs from main; awaiting deployment."
-            else
-              echo "Attempt $i: live Pages not yet reachable."
-            fi
-            sleep 12
+            done
+            if $all_ok; then exit 0; fi
+            sleep 10
           done
-          echo "::error::Pages content did not match main after 30 checks"
+          echo "::error::Published Pages files did not match main"
           exit 1
-      - name: Record successful v1.0 Pages verification on PR #1
-        if: ${{ success() && startsWith(github.event.head_commit.message, 'ci(v1.0-E)') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          fingerprint="$(sha256sum 3d.html | awk '{print $1}')"
-          gh api "repos/${GITHUB_REPOSITORY}/issues/1/comments" \
-            -f body="v1.0-E Pages deployment verified: public /starcraft-diorama/3d.html is byte-identical to main at commit ${GITHUB_SHA} (SHA256: ${fingerprint}). Actual Chromium WebGL2 visuals and touch input also passed in workflow StarCraft v1.0-E WebGL2 visual gate."
