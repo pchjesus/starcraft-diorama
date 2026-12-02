@@ -57,7 +57,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030609;col
     <div class="subtitle">환풍기는 돌고, SCV는 끝없이 용접하고, 탱크는 머쓱하게 후진한다</div>
   </div>
 </div>
-<div id="badge">NIGHT DIORAMA V2.2 · NO AUDIO</div>
+<div id="badge">NIGHT DIORAMA V2.3 · NO AUDIO</div>
 <div id="progress"></div>
 
 <script>
@@ -421,25 +421,68 @@ function getMarineReaction(loopT) {
   return 0;
 }
 
-// SCV working around open flat dirt construction pad at (1268, 424)
+// Quintic smootherstep (zero acceleration & jerk at start/stop) for silk-smooth SCV gliding
+const smoother = t => { t = clamp(t); return t * t * t * (t * (t * 6 - 15) + 10); };
+
+// SCV working around open flat dirt construction pad at (1235, 488)
+const SITE_X = 1235;
+const SITE_Y = 488;
 function getSCVState(t) {
-  const lt = ((t % SCV_LOOP)+SCV_LOOP)%SCV_LOOP;
+  const lt = ((t % SCV_LOOP) + SCV_LOOP) % SCV_LOOP;
   const spots = [
-    { x: 1205, y: 414, flip: false, weldDx: 24, weldDy: 10 },
-    { x: 1328, y: 418, flip: true,  weldDx: -24, weldDy: 10 },
-    { x: 1298, y: 454, flip: true,  weldDx: -22, weldDy: -8 },
+    { x: 1170, y: 476, dir: 1,  weldDx: 24,  weldDy: 10 }, // left of site -> faces right toward site
+    { x: 1300, y: 472, dir: -1, weldDx: -24, weldDy: 10 }, // right of site -> faces left toward site
+    { x: 1284, y: 512, dir: -1, weldDx: -22, weldDy: -8 }, // lower-right -> faces up-left toward site
   ];
-  const seg = SCV_LOOP / 3;
+  const seg = SCV_LOOP / 3; // 6s per station: 2.9s smooth curved glide + 3.1s calm welding
   const idx = Math.floor(lt / seg);
   const nextIdx = (idx + 1) % 3;
   const local = lt - idx * seg;
+  const a = spots[idx];
+  const b = spots[nextIdx];
 
-  const moveT = local < 2.7 ? S(0, 2.7, local) : 1;
-  const x = lerp(spots[idx].x, spots[nextIdx].x, moveT);
-  const y = lerp(spots[idx].y, spots[nextIdx].y, moveT);
-  const welding = local >= 2.85;
-  const active = moveT < 0.5 ? spots[idx] : spots[nextIdx];
-  return { x, y, welding, motionEnvelope: smooth(local/.35)*(1-smooth((local-2.3)/.4)), flip: active.flip, weldDx: active.weldDx, weldDy: active.weldDy };
+  const moveDur = 2.9;
+  const u = local < moveDur ? smoother(local / moveDur) : 1;
+
+  // Quadratic Bezier control point bowing slightly outward around the construction pad
+  const midX = (a.x + b.x) * 0.5;
+  const midY = (a.y + b.y) * 0.5;
+  const outX = midX - SITE_X;
+  const outY = midY - SITE_Y;
+  const outLen = Math.hypot(outX, outY) || 1;
+  const bow = idx === 0 ? 34 : 20; // arc neatly around top/outside of pad when crossing sides
+  const ctrlX = midX + (outX / outLen) * bow;
+  const ctrlY = midY + (outY / outLen) * bow - (idx === 0 ? 22 : 0);
+
+  const inv = 1 - u;
+  const x = inv * inv * a.x + 2 * inv * u * ctrlX + u * u * b.x;
+  const y = inv * inv * a.y + 2 * inv * u * ctrlY + u * u * b.y;
+
+  // Smooth horizontal velocity derivative for subtle banking tilt while gliding
+  const vx = 2 * inv * (ctrlX - a.x) + 2 * u * (b.x - ctrlX);
+  const moveEnv = local < moveDur ? Math.sin(Math.PI * (local / moveDur)) : 0;
+  const tilt = clamp(vx / 260, -1, 1) * 0.038 * moveEnv;
+
+  // Smooth facing transition instead of abrupt 1-frame flip pop
+  const turnU = smoother((u - 0.35) / 0.30);
+  const rawDir = lerp(a.dir, b.dir, turnU);
+  const scaleX = Math.abs(rawDir) < 0.22 ? (rawDir >= 0 ? 0.22 : -0.22) : rawDir;
+
+  // Soft weld ignition & extinguish ramp
+  const weldIn = smoother((local - (moveDur + 0.15)) / 0.35);
+  const weldOut = 1 - smoother((local - (seg - 0.38)) / 0.35);
+  const weldIntensity = local > moveDur ? clamp(weldIn * weldOut, 0, 1) : 0;
+
+  return {
+    x,
+    y,
+    scaleX,
+    tilt,
+    welding: weldIntensity > 0.15,
+    weldIntensity,
+    weldDx: b.weldDx,
+    weldDy: b.weldDy,
+  };
 }
 
 let simTime = 0;
@@ -623,7 +666,7 @@ function renderScene(dt) {
   const tx = lerp(1185, 945, tank.drive);
   const ty = lerp(302, 412, tank.drive);
   const scv = getSCVState(simTime);
-  const scvHover = scv.welding ? 0 : Math.sin(simTime * 2.2) * .42 * scv.motionEnvelope;
+  const scvHover = Math.sin(simTime * 1.65) * 0.55;
 
   if (!paused) {
     if (scv.welding) {
@@ -734,10 +777,17 @@ function renderScene(dt) {
     sctx.restore();
   }
 
-  // 6. Unfinished Construction Pad + SCV (flat dirt south of Factory, clear of lower-right trees)
-  drawConstructionSite(sctx, 1268, 424, simTime);
+  // 6. Unfinished Construction Pad + SCV (lower open dirt clearing, well clear of Factory & trees)
+  drawConstructionSite(sctx, SITE_X, SITE_Y, simTime);
   drawGroundedShadow(sctx, scv.x, scv.y + 26, 30, 15, 0.68);
-  drawSpriteCentered(sctx, assets.scv, scv.x, scv.y + scvHover, 78, 84, { flipX: scv.flip });
+  if (assets.scv) {
+    sctx.save();
+    sctx.translate(scv.x, scv.y + scvHover);
+    sctx.rotate(scv.tilt);
+    sctx.scale(scv.scaleX, 1);
+    sctx.drawImage(assets.scv, -39, -42, 78, 84);
+    sctx.restore();
+  }
 
   // 7. Marines on guard facing NE (↗) toward Factory & Tank
   const react = getMarineReaction(loopT);
@@ -752,7 +802,7 @@ function renderScene(dt) {
   // PASS 2: Unified Night Lightmap (MULTIPLY) — binds bg + buildings + units into ONE night space!
   // =========================================================================
   const furnacePulse = 0.91 + Math.sin(simTime * 3.2) * 0.09;
-  const weldFlicker = scv.welding ? (0.65 + Math.abs(Math.sin(simTime * 39)) * 0.55) : 0;
+  const weldFlicker = scv.weldIntensity * (0.68 + Math.abs(Math.sin(simTime * 39)) * 0.48);
 
   lctx.globalCompositeOperation = 'source-over';
   // Ambient moonlit night darkness across the entire base
@@ -873,7 +923,7 @@ function renderScene(dt) {
 
   // Construction beacon bloom
   const bGlow = 0.4 + 0.6 * Math.max(0, Math.sin(simTime * 4.5));
-  drawGlowOn(sctx, 1268, 375, 22, 22, [[0, `rgba(255,175,55,${0.48 * bGlow})`], [1, 'rgba(0,0,0,0)']]);
+  drawGlowOn(sctx, SITE_X, SITE_Y - 49, 22, 22, [[0, `rgba(255,175,55,${0.48 * bGlow})`], [1, 'rgba(0,0,0,0)']]);
   sctx.restore();
 
   sctx.save();sctx.translate(0,SCENE_Y);
