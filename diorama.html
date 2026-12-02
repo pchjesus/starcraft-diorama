@@ -150,7 +150,20 @@ function prepSprite(img, key) {
       let r=original[i],g=original[i+1],b=original[i+2];
       const emissive=(g>130&&g>r*1.35&&g>b*1.25)||(r>155&&r>g*1.55&&r>b*1.55)||(r>165&&g>135&&b<95);
       if(!emissive){const k=unit?.78:.72;r*=k*.94;g*=k*.97;b*=k*1.05;}
-      if(key!=='depot_fan'){
+      if(key==='marine'){
+        // Keep small Marine sprite crisp; only suppress bright 1px white fringe
+        let edge1=false;
+        for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          if(alphaAt(x+dx,y+dy)<24){edge1=true;break;}
+        }
+        if(edge1){
+          const neutral=Math.max(original[i],original[i+1],original[i+2])-Math.min(original[i],original[i+1],original[i+2])<40;
+          const bright=(original[i]+original[i+1]+original[i+2])/3>165;
+          if(neutral&&bright){r*=.55;g*=.55;b*=.55;d[i+3]=Math.round(a*.65);}
+        }
+        // Subtle contrast lift so Marine armor & Gauss rifle stay sharp at small scale
+        r=clamp((r-128)*1.12+132,0,255);g=clamp((g-128)*1.12+132,0,255);b=clamp((b-128)*1.12+132,0,255);
+      } else if(key!=='depot_fan'){
         let edge=0;
         // Distance to transparency (1 or 2 source pixels), based on immutable alpha.
         for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
@@ -227,13 +240,14 @@ function drawExhausts(c,t){
     }
   }
 }
+const TANK_SCALE = 0.68;
 function drawTrackDust(c,t){
   const interval=.12, life=1.25, n=Math.floor(t/interval);
   for(let i=Math.ceil(life/interval);i>=0;i--){
     const k=n-i, age=t-k*interval;if(age<0||age>=life)continue;
     const state=getTankState(((k*interval%LOOP_SEC)+LOOP_SEC)%LOOP_SEC);
     if(!state.isMoving||state.drive<.12)continue;
-    const sc=lerp(.54,.72,state.drive), x=lerp(1155,945,state.drive), y=lerp(315,412,state.drive);
+    const sc=TANK_SCALE, x=lerp(1155,945,state.drive), y=lerp(315,412,state.drive);
     const dir=state.isForward?1:-1, rng=mulberry32(1234+k*83);
     const strength=clamp(Math.abs(state.velocity)/.16);
     for(const side of [-1,1]){
@@ -407,13 +421,13 @@ function getMarineReaction(loopT) {
   return 0;
 }
 
-// SCV working around open flat dirt construction pad at (1265, 445)
+// SCV working around open flat dirt construction pad at (1268, 424)
 function getSCVState(t) {
   const lt = ((t % SCV_LOOP)+SCV_LOOP)%SCV_LOOP;
   const spots = [
-    { x: 1202, y: 435, flip: false, weldDx: 24, weldDy: 10 },
-    { x: 1326, y: 438, flip: true,  weldDx: -24, weldDy: 10 },
-    { x: 1300, y: 482, flip: true,  weldDx: -22, weldDy: -8 },
+    { x: 1205, y: 414, flip: false, weldDx: 24, weldDy: 10 },
+    { x: 1328, y: 418, flip: true,  weldDx: -24, weldDy: 10 },
+    { x: 1298, y: 454, flip: true,  weldDx: -22, weldDy: -8 },
   ];
   const seg = SCV_LOOP / 3;
   const idx = Math.floor(lt / seg);
@@ -498,19 +512,84 @@ function drawSupplyDepot(c, x, y, scale, fanAngle) {
 }
 
 function drawMarine(c,x,y,scale,t,phaseOffset,react){
-  const breath=Math.sin(t*1.4+phaseOffset)*.30;
-  const sway=Math.sin(t*.72+phaseOffset)*.003;
-  const mx=x-react*5.2,my=y+react*2.4; // 5.73px retreat along ground
-  const w=156*scale,h=135*scale,foot=(113-135/2)*scale;
+  const breath=Math.sin(t*1.4+phaseOffset)*.25;
+  const mx=Math.round(x-react*5.2),my=Math.round(y+react*2.4); // crisp integer alignment when idle
+  const w=Math.round(156*scale),h=Math.round(135*scale),foot=Math.round((113-135/2)*scale);
   drawGroundedShadow(c,mx,my+foot,26*scale,13*scale,.75);
-  // Pivot at the feet; slightly lean the rifle-bearing silhouette back/up without jumping.
   if(assets.marine){
-    c.save();c.translate(mx,my+foot);c.rotate(sway-react*.020);
+    c.save();
+    c.translate(mx,my+foot);
+    if(react>0.005) c.rotate(-react*.022);
     c.scale(1,1-breath/(h-foot));
-    c.drawImage(assets.marine,-w/2,-h/2-foot,w,h);c.restore();
+    c.drawImage(assets.marine,-w/2,-h/2-foot,w,h);
+    c.restore();
   }
   return {x:mx,y:my+breath};
 }
+
+// StarCraft 1 Factory <-> Machine Shop connecting hazard-striped conduit bridge (matching factory_shop_ref.png)
+function drawFactoryShopBridge(c) {
+  c.save();
+  // Ground shadow directly beneath the connecting corridor
+  drawGroundedShadow(c, 1326, 336, 46, 22, 0.72);
+
+  // Corridor polygon linking Factory right port (1285, 294) to Machine Shop left port (1358, 326)
+  c.beginPath();
+  c.moveTo(1284, 286);
+  c.lineTo(1358, 318);
+  c.lineTo(1348, 344);
+  c.lineTo(1272, 310);
+  c.closePath();
+
+  // Dark industrial steel casing
+  const bodyGrad = c.createLinearGradient(1284, 286, 1348, 344);
+  bodyGrad.addColorStop(0, '#4d5860');
+  bodyGrad.addColorStop(0.5, '#343e45');
+  bodyGrad.addColorStop(1, '#1e252a');
+  c.fillStyle = bodyGrad;
+  c.fill();
+  c.strokeStyle = '#151b20';
+  c.lineWidth = 2;
+  c.stroke();
+
+  // Top metallic roof ridge & hazard yellow-black warning band (iconic Terran addon link)
+  c.save();
+  c.beginPath();
+  c.moveTo(1288, 289);
+  c.lineTo(1352, 317);
+  c.lineTo(1346, 328);
+  c.lineTo(1282, 300);
+  c.closePath();
+  c.clip();
+  c.fillStyle = '#c89b2c';
+  c.fillRect(1280, 285, 80, 50);
+  c.strokeStyle = '#1b1d1e';
+  c.lineWidth = 5;
+  for (let i = -2; i < 12; i++) {
+    c.beginPath();
+    c.moveTo(1278 + i * 11, 284);
+    c.lineTo(1268 + i * 11, 336);
+    c.stroke();
+  }
+  c.restore();
+
+  // Lower armored side panel & small hydraulic pipe
+  c.strokeStyle = '#6c7c85';
+  c.lineWidth = 2.2;
+  c.beginPath();
+  c.moveTo(1278, 306);
+  c.lineTo(1346, 336);
+  c.stroke();
+
+  c.strokeStyle = '#262e33';
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(1292, 294);
+  c.lineTo(1348, 319);
+  c.stroke();
+  c.restore();
+}
+
 // Tread lugs follow clipped regions of the original 197x184 hull; local coordinates
 // are BEFORE its horizontal mirror. Drive distance (not clock speed) controls phase.
 const TREAD_REGIONS=[
@@ -530,8 +609,8 @@ function drawTreadLugs(target,scaleT,drive){
     const dx=r.to[0]-r.from[0],dy=r.to[1]-r.from[1],len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;
     c.translate(...r.from);c.rotate(Math.atan2(uy,ux));
     for(let p=phase-spacing;p<len+spacing;p+=spacing){
-      c.fillStyle='rgba(13,16,18,.38)';c.fillRect(p,-r.width,2.4,r.width*2);
-      c.fillStyle='rgba(139,132,115,.28)';c.fillRect(p+2.4,-r.width,1.4,r.width*2);
+      c.fillStyle='rgba(8,10,12,.62)';c.fillRect(p,-r.width,2.7,r.width*2);
+      c.fillStyle='rgba(178,170,150,.44)';c.fillRect(p+2.7,-r.width,1.5,r.width*2);
     }
     c.restore();
   }
@@ -548,15 +627,13 @@ function renderScene(dt) {
   progressEl.style.width = `${(loopT / LOOP_SEC) * 100}%`;
 
   const tank = getTankState(loopT);
-  // Runs directly along the visible dirt tread tracks (1155, 315) -> (945, 412)
-  const tx = lerp(1155, 945, tank.drive);
-  const ty = lerp(315, 412, tank.drive);
+  // Runs directly along the visible dirt tread tracks from inside Factory bay (1185, 302) -> clearing (945, 412)
+  const tx = lerp(1185, 945, tank.drive);
+  const ty = lerp(302, 412, tank.drive);
   const scv = getSCVState(simTime);
-  const scvHover = scv.welding ? 0 : Math.sin(simTime * 2.2) * .45 * scv.motionEnvelope;
+  const scvHover = scv.welding ? 0 : Math.sin(simTime * 2.2) * .42 * scv.motionEnvelope;
 
   if (!paused) {
-
-
     if (scv.welding) {
       sparkAcc += dt;
       if (sparkAcc > 0.05) {
@@ -564,7 +641,6 @@ function renderScene(dt) {
         spawnSparks(scv.x + scv.weldDx, scv.y + scv.weldDy + scvHover, 3);
       }
     }
-
 
     for (let i = sparks.length - 1; i >= 0; i--) {
       const p = sparks[i];
@@ -582,10 +658,16 @@ function renderScene(dt) {
   // =========================================================================
   sctx.clearRect(0, 0, VW, VH);
   if(assets.bg){
-    // Move the terrain with all actors; mirror only the dark top strip to fill the newly exposed sky.
+    // Move the terrain with all actors; mirror top strip and blend it cleanly into dark night sky
     sctx.save();sctx.translate(0,SCENE_Y);sctx.scale(1,-1);
     sctx.drawImage(assets.bg,0,0,VW,SCENE_Y,0,0,VW,SCENE_Y);sctx.restore();
     sctx.drawImage(assets.bg,0,SCENE_Y,VW,VH);
+    const topFade = sctx.createLinearGradient(0, 0, 0, SCENE_Y + 42);
+    topFade.addColorStop(0, 'rgba(3,7,12,0.96)');
+    topFade.addColorStop(0.55, 'rgba(3,8,13,0.62)');
+    topFade.addColorStop(1, 'rgba(3,8,13,0)');
+    sctx.fillStyle = topFade;
+    sctx.fillRect(0, 0, VW, SCENE_Y + 42);
   }
   sctx.save();sctx.translate(0,SCENE_Y);
 
@@ -595,12 +677,13 @@ function renderScene(dt) {
   drawGroundedShadow(sctx, 845, 245, 118, 56, 0.72);
   drawSpriteCentered(sctx, assets.armory, 848, 185, 224, 210);
 
-  // 2. Factory + Machine Shop (upper right flat ground at head of dirt tracks)
-  drawFoundationPad(sctx, 1220, 316, 200, 100);
-  drawFoundationPad(sctx, 1345, 345, 110, 62);
+  // 2. Factory + Connecting Bridge + Machine Shop (upper right flat ground)
+  drawFoundationPad(sctx, 1215, 316, 200, 100);
+  drawFoundationPad(sctx, 1384, 370, 112, 62);
   drawGroundedShadow(sctx, 1212, 328, 165, 76, 0.74);
-  drawGroundedShadow(sctx, 1348, 352, 92, 48, 0.68);
-  drawSpriteCentered(sctx, assets.machine_shop, 1342, 305, 162, 162);
+  drawGroundedShadow(sctx, 1386, 378, 94, 50, 0.70);
+  drawFactoryShopBridge(sctx);
+  drawSpriteCentered(sctx, assets.machine_shop, 1382, 336, 162, 162);
   drawSpriteCentered(sctx, assets.factory, 1215, 272, 266, 246);
 
   // 3. Upper-Left Supply Depot (completely on level dirt beside cliff, NOT on cliff slope!)
@@ -609,38 +692,59 @@ function renderScene(dt) {
   // 4. Ground-hugging dust under both moving tracks
   drawTrackDust(sctx,simTime);
 
-  // 5. Siege Tank emerging SW (↙) along the dirt tread tracks
-  if (tank.drive > 0.01) {
-    const scaleT = lerp(0.54, 0.72, tank.drive);
-    const alphaT = clamp(tank.drive * 4.5, 0, 1);
-
-    sctx.save();
-    sctx.globalAlpha = alphaT;
-    drawGroundedShadow(sctx, tx + 4, ty + 28 * scaleT, 66 * scaleT, 34 * scaleT, 0.72);
-
+  // 5. Siege Tank emerging SW (↙) along the dirt tread tracks (constant orthographic scale + door clip + ground-plane horizontal Yaw!)
+  if (tank.drive > 0.005) {
+    const scaleT = TANK_SCALE;
     const tw = 197 * scaleT;
     const th = 184 * scaleT;
-    sctx.save();
-    sctx.translate(tx,ty+th*.34);
-    sctx.rotate(tank.pitch);
-    sctx.translate(0,-th*.34); // ground-biased pitch pivot; no vertical rumble
-    sctx.scale(-1,1);
-    if(assets.tank_hull){
-      sctx.drawImage(assets.tank_hull,-tw/2,-th/2,tw,th);
-      drawTreadLugs(sctx,scaleT,tank.drive);
-    }
 
     sctx.save();
-    sctx.translate(-6 * scaleT, -26 * scaleT);
-    sctx.rotate(-tank.turretTurn * 0.22);
-    if(assets.tank_turret)sctx.drawImage(assets.tank_turret, -tw / 2 + 6 * scaleT, -th / 2 + 26 * scaleT, tw, th);
+    // Clip strictly outside the Factory SW doorway opening line so hull emerges cleanly from the bay
+    sctx.beginPath();
+    sctx.moveTo(0, 0);
+    sctx.lineTo(1082, 294);
+    sctx.lineTo(1208, 366);
+    sctx.lineTo(1208, VH);
+    sctx.lineTo(0, VH);
+    sctx.closePath();
+    sctx.clip();
+
+    drawGroundedShadow(sctx, tx + 4, ty + 28 * scaleT, 66 * scaleT, 34 * scaleT, 0.72);
+
+    sctx.save();
+    sctx.translate(tx, ty + th * 0.34);
+    sctx.rotate(tank.pitch * 0.45); // subtle heavy suspension inertia
+    sctx.translate(0, -th * 0.34);
+    sctx.scale(-1, 1);
+    if (assets.tank_hull) {
+      sctx.drawImage(assets.tank_hull, -tw / 2, -th / 2, tw, th);
+      drawTreadLugs(sctx, scaleT, tank.drive);
+    }
+
+    // Dark grounded turret ring under turret so rotating never exposes a harsh seam
+    sctx.fillStyle = 'rgba(18,22,28,0.68)';
+    sctx.beginPath();
+    sctx.ellipse(-4 * scaleT, -18 * scaleT, 34 * scaleT, 19 * scaleT, 0, 0, Math.PI * 2);
+    sctx.fill();
+
+    // True isometric ground-plane horizontal Yaw rotation (scaleY compress -> rotate -> restore)
+    // so the turret turns strictly left/right on the horizontal bearing without tilting the lid up/down!
+    const yaw = -tank.turretTurn * 0.24;
+    sctx.save();
+    sctx.translate(-6 * scaleT, -24 * scaleT);
+    sctx.scale(1, 0.54);
+    sctx.rotate(yaw);
+    sctx.scale(1, 1 / 0.54);
+    if (assets.tank_turret) {
+      sctx.drawImage(assets.tank_turret, -tw / 2 + 6 * scaleT, -th / 2 + 24 * scaleT, tw, th);
+    }
     sctx.restore();
     sctx.restore();
     sctx.restore();
   }
 
-  // 6. Unfinished Construction Pad + SCV (flat dirt south of Factory/Machine Shop)
-  drawConstructionSite(sctx, 1265, 445, simTime);
+  // 6. Unfinished Construction Pad + SCV (flat dirt south of Factory, clear of lower-right trees)
+  drawConstructionSite(sctx, 1268, 424, simTime);
   drawGroundedShadow(sctx, scv.x, scv.y + 26, 30, 15, 0.68);
   drawSpriteCentered(sctx, assets.scv, scv.x, scv.y + scvHover, 78, 84, { flipX: scv.flip });
 
@@ -677,7 +781,7 @@ function renderScene(dt) {
   ]);
 
   // Factory & Machine Shop warm industrial work lights
-  drawGlowOn(lctx, 1190, 295, 280, 190, [
+  drawGlowOn(lctx, 1210, 300, 310, 200, [
     [0, 'rgba(220,145,75,0.72)'],
     [0.55, 'rgba(130,85,45,0.28)'],
     [1, 'rgba(0,0,0,0)'],
@@ -699,7 +803,7 @@ function renderScene(dt) {
 
   // Tank dual headlights lighting up the dirt & Marines ahead (SW ↙)
   if (tank.drive > 0.1) {
-    const scaleT = lerp(0.54, 0.72, tank.drive);
+    const scaleT = TANK_SCALE;
     drawGlowOn(lctx, tx - 82 * scaleT, ty + 42 * scaleT, 145 * scaleT, 88 * scaleT, [
       [0, 'rgba(195,220,255,0.78)'],
       [0.55, 'rgba(120,155,205,0.28)'],
@@ -752,7 +856,7 @@ function renderScene(dt) {
     [0, 'rgba(255,140,48,0.46)'],
     [1, 'rgba(0,0,0,0)'],
   ]);
-  drawGlowOn(sctx, 1342, 304, 44, 28, [
+  drawGlowOn(sctx, 1382, 334, 44, 28, [
     [0, 'rgba(255,150,55,0.38)'],
     [1, 'rgba(0,0,0,0)'],
   ]);
@@ -772,7 +876,7 @@ function renderScene(dt) {
 
   // Construction beacon bloom
   const bGlow = 0.4 + 0.6 * Math.max(0, Math.sin(simTime * 4.5));
-  drawGlowOn(sctx, 1265, 396, 22, 22, [[0, `rgba(255,175,55,${0.48 * bGlow})`], [1, 'rgba(0,0,0,0)']]);
+  drawGlowOn(sctx, 1268, 375, 22, 22, [[0, `rgba(255,175,55,${0.48 * bGlow})`], [1, 'rgba(0,0,0,0)']]);
   sctx.restore();
 
   sctx.save();sctx.translate(0,SCENE_Y);
