@@ -2,7 +2,18 @@
 
 **StarCraft: Brood War**에서 영감을 받은 비상업적 팬 디오라마. 평화로운 밤의 테란 군수공장에서 탱크가 천천히 나오면 마린이 깜짝 놀라고, 전차는 포탑으로 마린을 슥 본 뒤 머쓱하게 후진한다. SCV는 완성되지 않는 시설을 끝없이 공사한다.
 
-## 현재 버전: v1.4.1 — 선명한 클래식 RTS 디오라마
+## 현재 버전: v2.0 — Brood War Night Shift (2.5D)
+
+**실행:** [StarCraft Diorama](https://pchjesus.github.io/starcraft-diorama/) · [단일 HTML 직접 열기](https://pchjesus.github.io/starcraft-diorama/diorama.html)
+
+- 사용자 제공 완성본 `diorama.html`을 바이트 단위로 보존하여 기본 실행 화면으로 등록했다.
+- 야간 정글 배경, 통합 multiply 라이트맵, 35초 시즈탱크 개그 및 18초 SCV 용접, 환풍기, 연기, 무음 연출을 유지한다.
+- 건물 외곽·접지 그림자, 배치와 연기, 마린/SCV 무게감, 탱크 궤도와 먼지를 개선한 단일 파일이다.
+- 원본 Base64 이미지 데이터는 변경하지 않았다. 외부 이미지·라이브러리 요청 없이 실행하는 구성이다.
+- `index.html`은 새 `diorama.html`로 연결한다. 기존 [v1.4.1 3D](./3d.html), [v0.3 Canvas](./canvas-v0.3.html), [로컬 그래픽 로더](./original.html)는 별도로 보존한다.
+- 현재 개발 기준은 `diorama.html`이다.
+
+## 이전 3D 버전: v1.4.1 — 선명한 클래식 RTS 디오라마
 
 **실행:** [StarCraft Diorama 클래식 RTS](https://pchjesus.github.io/starcraft-diorama/3d.html)
 
@@ -15,7 +26,7 @@
 - v1.1: 마린/SCV/탱크의 크기 위계, 팩토리 대비 아머리·서플라이 디폿·미완성 벙커의 면적, 팩토리 경고색과 모바일 HUD 가독성을 정돈했다. SCV는 이제 벙커 바깥 3개 위치에서 작업하고 용접 광점도 따라 움직인다.
 - **실제 WebGL2 데스크톱 13개 시점 + 모바일 세로/가로 2개**, 재생·일시정지 및 모바일 터치, 유닛/건물 비례 7개 기준, SCV 공사 위치·18초 반복 확인이 모두 PASS했다. [v1.1 검증 실행](https://github.com/pchjesus/starcraft-diorama/actions/runs/42173058356) · [외형·비례 정합성 보고서](docs/V1_1_DESIGN_PROPORTIONS.md).
 - 이전 v1.0-D 건물 모델링 기록: [모델링 보고서](docs/V1_0_D_BUILDING_PASS.md).
-- 별도 보존된 이전 실험: [v0.9 로컬 스프라이트](./original.html), [v0.3 Canvas 안정판](./index.html). **현재 개발 기준은 `3d.html`**이다.
+- 별도 보존된 이전 실험: [v0.9 로컬 스프라이트](./original.html), [v0.3 Canvas 안정판](./canvas-v0.3.html). **3D 계열의 보존 기준 파일은 `3d.html`**이다.
 
 ## 이전 실험 기록: v0.9 — 여러 프레임 지원
 
@@ -52,4 +63,4 @@
 
 ## 저작권
 
-StarCraft와 관련 이미지·그래픽은 Blizzard Entertainment의 저작물이다. 이 비공식·비상업 프로젝트에는 원본 게임 에셋을 포함하지 않는다. 공식 팬 영상 정책만으로 원본 스프라이트의 공개 GitHub 재배포 권한이 부여되는 것은 아니다. 음악 및 효과음은 포함하지 않는다.
+StarCraft와 관련 이미지·그래픽은 Blizzard Entertainment의 저작물이다. 이 프로젝트는 비공식·비상업 팬 프로젝트이며 Blizzard Entertainment와 제휴하지 않는다. v2.0의 사용자 제공 HTML에는 스타크래프트 원작 이미지 데이터가 내장되어 있다. 저작권은 각 권리자에게 있으며 이 저장소는 원작 이미지에 대한 별도의 재사용 허가를 부여하지 않는다. 음악 및 효과음은 포함하지 않는다.
