@@ -37,6 +37,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030609;col
   position:fixed;left:0;bottom:0;height:2px;background:linear-gradient(90deg,#d89448,#f4c778);
   width:0;opacity:.68;pointer-events:none;z-index:3;
 }
+body.wallpaper #hud,body.wallpaper #badge,body.wallpaper #progress{display:none}
 @media(max-width:640px){
   #hud{left:12px;bottom:14px;gap:9px}
   #pause{width:35px;height:35px}
@@ -490,7 +491,11 @@ let paused = false;
 let lastReal = performance.now();
 let sparkAcc = 0;
 
-const urlPhase = new URLSearchParams(location.search).get('phase');
+const urlParams = new URLSearchParams(location.search);
+if (urlParams.get('wallpaper') === '1' || urlParams.get('clean') === '1') {
+  document.body.classList.add('wallpaper');
+}
+const urlPhase = urlParams.get('phase');
 if (urlPhase !== null && !Number.isNaN(parseFloat(urlPhase))) {
   simTime = parseFloat(urlPhase);
   paused = true;
@@ -501,12 +506,28 @@ pauseBtn.addEventListener('click', () => {
   paused = !paused;
   pauseBtn.textContent = paused ? '▶' : 'Ⅱ';
 });
+canvas.addEventListener('dblclick', () => {
+  document.body.classList.toggle('wallpaper');
+});
 window.addEventListener('keydown', e => {
   if (e.code === 'Space') {
     e.preventDefault();
     pauseBtn.click();
+  } else if (e.code === 'KeyH') {
+    document.body.classList.toggle('wallpaper');
   }
 });
+
+// Deterministic frame-step hook for lossless offline MP4/GIF capture
+window.__stepRender = (t, dt = 1 / 24) => {
+  if (!assetsReady) return false;
+  simTime = t;
+  const wasPaused = paused;
+  paused = false;
+  renderScene(dt);
+  paused = wasPaused;
+  return true;
+};
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
